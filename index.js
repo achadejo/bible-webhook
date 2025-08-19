@@ -1,40 +1,40 @@
-const express = require('express');
-const bodyParser = require('body-parser');
-const axios = require('axios');
+// index.js
+const express = require("express");
+const axios = require("axios");
+const bodyParser = require("body-parser");
 
 const app = express();
 app.use(bodyParser.json());
 
-app.post('/webhook', async (req, res) => {
-    try {
-        const parameters = req.body.queryResult.parameters;
-        const book = parameters.book;
-        const chapter = parameters.chapter;
-        const verse = parameters.verse;
-
-        if (!book || !chapter || !verse) {
-            return res.json({
-                fulfillmentText: "Please provide book, chapter, and verse."
-            });
-        }
-
-        const apiUrl = `https://bible-api.com/${book} ${chapter}:${verse}`;
-        const response = await axios.get(apiUrl);
-        const verseText = response.data.text;
-
-        return res.json({
-            fulfillmentText: `${book} ${chapter}:${verse} — ${verseText}`
-        });
-
-    } catch (error) {
-        console.error(error);
-        return res.json({
-            fulfillmentText: "Sorry, I couldn't fetch the verse. Please check your input."
-        });
-    }
+// Root check
+app.get("/", (req, res) => {
+  res.send("Bible Bot is running ✅");
 });
 
+// Dialogflow webhook endpoint
+app.post("/webhook", async (req, res) => {
+  const userText = req.body.queryResult.queryText; // What user typed
+  let responseText = "Sorry, I couldn’t find that verse. Try again like 'John 3:16'.";
+
+  try {
+    // Call Bible API
+    const apiRes = await axios.get(`https://bible-api.com/${encodeURIComponent(userText)}`);
+
+    if (apiRes.data && apiRes.data.text) {
+      responseText = `${apiRes.data.reference} → ${apiRes.data.text.trim()}`;
+    }
+  } catch (err) {
+    console.error("Bible API error:", err.message);
+  }
+
+  // Send back to Dialogflow → Telegram
+  res.json({
+    fulfillmentText: responseText,
+  });
+});
+
+// Port for Railway
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-    console.log(`Webhook server running on port ${PORT}`);
+  console.log(`🚀 Server running on port ${PORT}`);
 });
